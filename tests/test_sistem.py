@@ -116,5 +116,25 @@ class AjanDongusuTestleri(unittest.TestCase):
         self.assertLessEqual(durum.cagrilan_araclar().count("alternatif_bul"), 6)
 
 
+    def test_maksimum_iterasyon_siniri(self):
+        llm = SahteLLM({
+            "baslangic": "Ankara",
+            "duraklar": ["Kapadokya"],
+            "gun_sayisi": 2
+        })
+
+        async def t():
+            async with MCPIstemcisi() as mcp:
+                ajan = SeyahatAjani(llm, mcp, max_iterasyon=1)
+                return await ajan.calistir("Ankara'dan 2 günlük Kapadokya")
+
+        durum = calistir(t)
+
+        self.assertEqual(durum.durum, "limit")
+        self.assertEqual(durum.iterasyon, 1)
+        self.assertTrue(durum.nihai_cevap)
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

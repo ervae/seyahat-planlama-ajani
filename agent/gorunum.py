@@ -1,3 +1,4 @@
+
 """Terminal çıktısı: ajanın planını, çağırdığı MCP araçlarını ve dönen sonuçları renkli gösterir."""
 
 from __future__ import annotations
@@ -7,8 +8,10 @@ import os
 import sys
 
 _RENK = sys.stdout.isatty() and os.getenv("NO_COLOR") is None
+
 if os.name == "nt":
     os.system("")  # Windows terminalinde ANSI renklerini etkinleştirir
+
 for _akis in (sys.stdout, sys.stderr):
     try:  # Windows konsolunda emoji/Türkçe karakter hatasını önler
         _akis.reconfigure(encoding="utf-8")
@@ -31,10 +34,17 @@ class TerminalGorunumu:
         getattr(self, f"_{tur}", lambda v: None)(veri)
 
     def _kesif(self, v):
-        print(_r(GRI, f"🔎 MCP araç keşfi: {', '.join(v['araclar'])}"))
+        print(_r(MOR, "\n" + "═" * 70))
+        print(_r(KALIN, "                 SEYAHAT PLANLAMA AJANI"))
+        print(_r(GRI, "              MCP tabanlı akıllı seyahat asistanı"))
+        print(_r(MOR, "═" * 70))
+        print(_r(GRI, f"\n🔎 MCP araç keşfi: {', '.join(v['araclar'])}"))
 
     def _plan(self, v):
-        print(_r(MOR, "\n🧭 PLAN") + _r(GRI, f"  (araç gerekli: {'evet' if v['arac_gerekli'] else 'hayır'})"))
+        print(
+            _r(MOR, "\n🧭 PLAN")
+            + _r(GRI, f"  (araç gerekli: {'evet' if v['arac_gerekli'] else 'hayır'})")
+        )
         for adim in v["adimlar"]:
             print(_r(MOR, f"   {adim}"))
         if v.get("eksik_bilgi"):
@@ -68,8 +78,21 @@ class TerminalGorunumu:
         print(_r(KIRMIZI, f"\n⚠ {v['mesaj']}"))
 
     def _bitti(self, v):
+        durumlar = {
+            "tamamlandi": ("✅ TAMAMLANDI", YESIL),
+            "basarisiz": ("❌ BAŞARISIZ", KIRMIZI),
+            "limit": ("⚠ ADIM SINIRINA ULAŞILDI", SARI),
+        }
+        etiket, renk = durumlar.get(v["durum"], (v["durum"].upper(), GRI))
+
         print(_r(KALIN, "\n" + "─" * 70))
         print(v["cevap"])
-        print(_r(GRI, f"\n[durum: {v['durum']} · iterasyon: {v['iterasyon']} · çağrılan araçlar: "
-                      f"{', '.join(v['araclar']) or '-'}]"))
+        print(_r(renk, f"\n[SONUÇ: {etiket}]"))
+        print(
+            _r(
+                GRI,
+                f"[İterasyon: {v['iterasyon']} · Çağrılan araçlar: "
+                f"{', '.join(v['araclar']) or '-'}]",
+            )
+        )
         print(_r(KALIN, "─" * 70))
