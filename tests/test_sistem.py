@@ -82,6 +82,49 @@ class AjanDongusuTestleri(unittest.TestCase):
         self.assertEqual(durum.durum, "tamamlandi")
         self.assertEqual(durum.arac_gecmisi, [])
 
+    def test_sadece_ulasim_sorgusu(self):
+        llm = SahteLLM(
+            bilgi_araci="ulasim_karsilastir",
+            bilgi_argumanlari={
+                "nereden": "İstanbul",
+                "nereye": "Ankara"
+            }
+        )
+
+        durum, _ = self._ajan_calistir(
+            "İstanbul'dan Ankara'ya nasıl gidebilirim?",
+            llm
+        )
+
+        self.assertEqual(durum.durum, "tamamlandi")
+        self.assertEqual(
+            durum.cagrilan_araclar(),
+            ["ulasim_karsilastir"]
+        )
+        self.assertTrue(durum.arac_gecmisi[0].basarili)
+
+    def test_sadece_otel_sorgusu(self):
+        llm = SahteLLM(
+            bilgi_araci="otel_listele",
+            bilgi_argumanlari={
+                "sehir": "Antalya",
+                "sadece_musait": True,
+                "max_gecelik_tl": 3000
+            }
+        )
+
+        durum, _ = self._ajan_calistir(
+            "Antalya'da geceliği en fazla 3000 TL olan müsait otelleri listele.",
+            llm
+        )
+
+        self.assertEqual(durum.durum, "tamamlandi")
+        self.assertEqual(
+            durum.cagrilan_araclar(),
+            ["otel_listele"]
+        )
+        self.assertTrue(durum.arac_gecmisi[0].basarili)
+
     def test_tek_alternatifle_duzelen_plan(self):
         llm = SahteLLM({"baslangic": "Ankara", "duraklar": ["Kapadokya"], "gun_sayisi": 2})
         durum, _ = self._ajan_calistir("Ankara'dan 2 günlük Kapadokya", llm)
@@ -114,6 +157,26 @@ class AjanDongusuTestleri(unittest.TestCase):
         self.assertEqual(durum.durum, "tamamlandi")        # iterasyon sınırına değil, karara ulaştı
         # Ajan, birbirini bozan stratejiler arasında sonsuz döngüye girmemeli.
         self.assertLessEqual(durum.cagrilan_araclar().count("alternatif_bul"), 6)
+
+
+    def test_maksimum_iterasyon_siniri(self):
+        llm = SahteLLM({
+            "baslangic": "Ankara",
+            "duraklar": ["Kapadokya"],
+            "gun_sayisi": 2
+        })
+
+        async def t():
+            async with MCPIstemcisi() as mcp:
+                ajan = SeyahatAjani(llm, mcp, max_iterasyon=1)
+                return await ajan.calistir("Ankara'dan 2 günlük Kapadokya")
+
+        durum = calistir(t)
+
+        self.assertEqual(durum.durum, "limit")
+        self.assertEqual(durum.iterasyon, 1)
+        self.assertTrue(durum.nihai_cevap)
+
 
 
 if __name__ == "__main__":
