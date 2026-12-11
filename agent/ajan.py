@@ -36,7 +36,15 @@ her zaman araçlardan al.
    çağırmadan doğrudan cevap ver.
 7. Nihai cevapta: rota, şehir başına gün ve otel, ulaşım bacakları, maliyet dökümü, toplam tutar,
    yapılan değişiklikler ve nedenleri, kısa gezi önerileri. Kısa ve düzenli yaz; en son geçerli planın
-   plan_id'sini belirt."""
+      plan_id'sini belirt.
+8. Kullanıcı yalnızca iki şehir arasındaki ulaşımı soruyorsa (ör. "İstanbul'dan Trabzon'a nasıl
+   gidebilirim?") plan kurma, ulasim_karsilastir çağır. Yalnızca bir şehirdeki otelleri soruyorsa
+   otel_listele çağır (bütçe sınırı varsa max_gecelik_tl, sadece boş oteller isteniyorsa
+   sadece_musait kullan). Bunlar bilgi araçlarıdır: sonucu doğrudan özetle, rota_olustur ve
+      doğrulama döngüsüne sokma.
+9. Kullanıcının verdiği bütçeyi, gün sayısını ve plan_dogrula'daki max_gunluk_yolculuk_saat
+   değerini (varsayılan 8) kendi başına gevşetme. Bu kısıtlarla geçerli plan bulunamazsa
+   hangi kısıtın gevşetilmesi gerektiğini kullanıcıya öner ve onayını bekle."""
 
 PLANLAMA_ISTEMI = """Aşağıdaki kullanıcı isteği için bir eylem planı çıkar. Kullanabileceğin araçlar:
 {araclar}
