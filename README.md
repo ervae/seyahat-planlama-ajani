@@ -48,10 +48,12 @@ MCP Server (server/seyahat_server.py) ── 5 araç, iş mantığı server/plan
 | Araç | Ne yapar |
 |---|---|
 | `sehirleri_listele` | Desteklenen 10 şehri, önerilen kalış süresini ve öne çıkan yerleri listeler |
-| `rota_olustur` | Başlangıç + duraklardan plan kurar: güzergâh sırası, gün dağılımı, otel ve ulaşım seçimi |
+| `rota_olustur` | Başlangıç + duraklardan plan kurar: güzergâh sırası, gün dağılımı, otel ve ulaşım seçimi. İsteğe bağlı `sehir_gunleri` (ör. `{"Antalya": 3}`) verilen şehirlerin gününü sabitler, kalan günleri diğer duraklara dağıtır |
 | `butce_hesapla` | Ulaşım, konaklama ve günlük harcama dökümüyle toplam maliyeti hesaplar |
 | `plan_dogrula` | Bütçe aşımı, dolu otel, 8 saati aşan yolculuk, yetersiz gün kontrolleri |
 | `alternatif_bul` | Stratejiye göre yeni plan türetir: `ucuz_konaklama`, `ucuz_ulasim`, `kisa_yolculuk`, `musait_otel` |
+| `ulasim_karsilastir` | İki şehir arasındaki otobüs, tren ve uçak seçeneklerini kişi başı fiyat ve süreyle, ucuzdan pahalıya listeler; en ucuz ve en hızlı seçeneği işaretler |
+| `otel_listele` | Bir şehrin otellerini seviye, gecelik fiyat, puan ve müsaitlikle ucuzdan pahalıya listeler; `sadece_musait` ve `max_gecelik_tl` ile filtrelenebilir |
 
 Veriler simülasyondur (internet erişimi gerekmez). Demoda ajanın karar vermesini tetiklemek için bazı
 durumlar bilerek konmuştur: Kapadokya'daki orta seviye otel ve Fethiye'deki lüks otel doludur,

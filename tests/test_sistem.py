@@ -32,7 +32,7 @@ class MCPAracTestleri(unittest.TestCase):
                 return {a.name for a in mcp.araclar}, mcp.openai_arac_tanimlari()
         adlar, tanimlar = calistir(t)
         self.assertEqual(adlar, {"sehirleri_listele", "rota_olustur", "butce_hesapla",
-                                 "plan_dogrula", "alternatif_bul"})
+                                 "plan_dogrula", "alternatif_bul", "ulasim_karsilastir", "otel_listele"})
         for t_ in tanimlar:  # şemalar sağlayıcı uyumlu sadeleştirilmiş olmalı
             self.assertNotIn("title", t_["function"]["parameters"])
 
