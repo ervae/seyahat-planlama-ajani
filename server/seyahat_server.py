@@ -22,7 +22,8 @@ mcp = MCPServer(
     instructions=(
         "Türkiye içi seyahat planlama araçları. Önce rota_olustur ile plan kur, dönen plan_id ile "
         "butce_hesapla ve plan_dogrula çağır. Doğrulama sorun bildirirse alternatif_bul ile yeni "
-        "plan üret ve yeniden doğrula."
+        "plan üret ve yeniden doğrula. Sadece iki şehir arası ulaşım sorulursa ulasim_karsilastir, "
+        "bir şehrin otelleri sorulursa otel_listele kullan."
     ),
 )
 
@@ -43,6 +44,34 @@ def sehirleri_listele() -> dict:
 
 
 @mcp.tool()
+def ulasim_karsilastir(nereden: str, nereye: str) -> dict:
+    """Kullanıcı sadece iki şehir arasında nasıl gideceğini soruyorsa tam plan kurmadan bunu kullan; tam plan isteniyorsa çağırma.
+    İki şehir arasındaki otobüs, tren ve uçak seçeneklerini kişi başı fiyat ve süreyle,
+    ucuzdan pahalıya sıralı listeler; en ucuz ve en hızlı seçenek işaretlenir.
+    Tam seyahat planında rota_olustur otel ve ulaşımı zaten seçer.
+
+    Args:
+        nereden: Kalkış şehri (ör. "İstanbul").
+        nereye: Varış şehri (ör. "Ankara").
+    """
+    return _calistir(p.ulasim_karsilastir, nereden, nereye)
+
+
+@mcp.tool()
+def otel_listele(sehir: str, sadece_musait: bool = False, max_gecelik_tl: float | None = None) -> dict:
+    """Kullanıcı sadece bir şehrin otellerini veya fiyatlarını soruyorsa tam plan kurmadan bunu kullan; tam plan isteniyorsa çağırma.
+    Bir şehirdeki otelleri seviye, gecelik fiyat, puan ve müsaitlik bilgisiyle ucuzdan pahalıya listeler.
+    Tam seyahat planında rota_olustur otel ve ulaşımı zaten seçer.
+
+    Args:
+        sehir: Otellerine bakılacak şehir (ör. "Antalya").
+        sadece_musait: True ise dolu oteller listelenmez.
+        max_gecelik_tl: Gecelik oda fiyatı üst sınırı (TL). Verilmezse fiyat sınırı uygulanmaz.
+    """
+    return _calistir(p.otel_listele, sehir, sadece_musait, max_gecelik_tl)
+
+
+@mcp.tool()
 def rota_olustur(
     baslangic: str,
     duraklar: list[str],
@@ -52,6 +81,7 @@ def rota_olustur(
     otel_seviyesi: Literal["ekonomik", "orta", "luks"] = "orta",
     donus_dahil: bool = True,
     sirayi_optimize_et: bool = True,
+    sehir_gunleri: dict[str, int] | None = None,
 ) -> dict:
     """Başlangıç şehrinden duraklara giden çok şehirli bir seyahat planı oluşturur.
     Günleri şehirlere dağıtır, her şehir için otel ve her bacak için ulaşım aracı seçer.
@@ -66,10 +96,13 @@ def rota_olustur(
         otel_seviyesi: ekonomik, orta veya luks.
         donus_dahil: Başlangıç şehrine dönüş planlansın mı.
         sirayi_optimize_et: Duraklar en kısa güzergâha göre yeniden sıralansın mı.
+        sehir_gunleri: İsteğe bağlı; kullanıcı bazı şehirler için gün belirttiyse şehir → gün
+            eşlemesi (ör. {"Antalya": 3}). Bu şehirlerin günü sabit kalır, kalan günler diğer
+            duraklara dağıtılır. Şehirler duraklar listesinde olmalıdır.
     """
     return _calistir(
         p.rota_olustur, baslangic, duraklar, gun_sayisi, kisi_sayisi,
-        ulasim_tercihi, otel_seviyesi, donus_dahil, sirayi_optimize_et,
+        ulasim_tercihi, otel_seviyesi, donus_dahil, sirayi_optimize_et, sehir_gunleri,
     )
 
 

@@ -123,6 +123,49 @@ def _gunleri_dagit(duraklar: list[str], gun_sayisi: int) -> dict[str, int]:
     return dagilim
 
 
+def _sehir_gunlerini_coz(duraklar: list[str], gun_sayisi: int,
+                         sehir_gunleri: dict[str, int] | None) -> dict[str, int]:
+    """Kullanıcının sabitlediği şehir günlerini uygular, kalan günleri diğer duraklara dağıtır."""
+    if not sehir_gunleri:
+        return _gunleri_dagit(duraklar, gun_sayisi)
+    if not isinstance(sehir_gunleri, dict):
+        raise PlanHatasi('sehir_gunleri şehir adı → gün sayısı eşlemesi olmalıdır (ör. {"Antalya": 3}).')
+
+    sabit: dict[str, int] = {}
+    for ad, gun in sehir_gunleri.items():
+        anahtar = sehir_anahtari(ad)
+        if anahtar not in duraklar:
+            durak_adlari = ", ".join(veri.SEHIRLER[s]["ad"] for s in duraklar)
+            raise PlanHatasi(
+                f"sehir_gunleri içindeki '{ad}' durak listesinde yok (başlangıç şehri de gün alamaz). "
+                f"Duraklar: {durak_adlari}. Şehri duraklar listesine ekle veya sehir_gunleri'nden çıkar."
+            )
+        if anahtar in sabit:
+            raise PlanHatasi(f"sehir_gunleri içinde '{ad}' aynı şehir için birden fazla kez verilmiş. "
+                             "Her şehri bir kez yaz.")
+        if isinstance(gun, bool) or not isinstance(gun, int) or gun < 1:
+            raise PlanHatasi(f"sehir_gunleri içinde '{ad}' için gün sayısı en az 1 olan bir tam sayı "
+                             f"olmalıdır (verilen: {gun!r}).")
+        sabit[anahtar] = gun
+
+    sabit_toplam = sum(sabit.values())
+    if sabit_toplam > gun_sayisi:
+        raise PlanHatasi(
+            f"sehir_gunleri toplamı ({sabit_toplam} gün) gun_sayisi'ni ({gun_sayisi}) aşıyor. "
+            "gun_sayisi'ni artır veya şehirlere verilen günleri azalt."
+        )
+    kalanlar = [s for s in duraklar if s not in sabit]
+    if not kalanlar and sabit_toplam != gun_sayisi:
+        raise PlanHatasi(
+            f"Tüm durakların günü sabitlendi ama toplamı ({sabit_toplam} gün) gun_sayisi ile ({gun_sayisi}) "
+            f"eşleşmiyor. gun_sayisi'ni {sabit_toplam} yap veya şehirlerin günlerini artır."
+        )
+    # Kalan gün kalan şehir sayısından azsa _gunleri_dagit yine her şehre 1 gün verir;
+    # bu taşmayı plan_dogrula 'gun_yetersiz' olarak raporlar.
+    dagitilan = _gunleri_dagit(kalanlar, gun_sayisi - sabit_toplam) if kalanlar else {}
+    return {s: sabit[s] if s in sabit else dagitilan[s] for s in duraklar}
+
+
 def _plan_getir(plan_id: str) -> dict:
     plan = PLANLAR.get(plan_id)
     if plan is None:
@@ -178,9 +221,57 @@ def sehirleri_listele() -> dict:
     }
 
 
+def ulasim_karsilastir(nereden: str, nereye: str) -> dict:
+    a, b = sehir_anahtari(nereden), sehir_anahtari(nereye)
+    if a == b:
+        raise PlanHatasi(
+            f"Kalkış ve varış aynı şehir ({veri.SEHIRLER[a]['ad']}). İki farklı şehir ver; "
+            "şehir içi ulaşım zaten günlük harcamaya dahildir."
+        )
+    secenekler = sorted(ulasim_secenekleri(a, b), key=lambda s: (s["fiyat"], s["sure_saat"]))
+    en_dusuk_fiyat = min(s["fiyat"] for s in secenekler)
+    en_kisa_sure = min(s["sure_saat"] for s in secenekler)
+    return {
+        "nereden": veri.SEHIRLER[a]["ad"],
+        "nereye": veri.SEHIRLER[b]["ad"],
+        "km": secenekler[0]["km"],
+        "secenekler": [
+            {"arac": s["arac"], "kisi_basi_tl": s["fiyat"], "sure_saat": s["sure_saat"],
+             "en_ucuz": s["fiyat"] == en_dusuk_fiyat, "en_hizli": s["sure_saat"] == en_kisa_sure}
+            for s in secenekler
+        ],
+    }
+
+
+def otel_listele(sehir: str, sadece_musait: bool = False, max_gecelik_tl: float | None = None) -> dict:
+    anahtar = sehir_anahtari(sehir)
+    if max_gecelik_tl is not None and max_gecelik_tl <= 0:
+        raise PlanHatasi("max_gecelik_tl sıfırdan büyük olmalıdır. Fiyat sınırı yoksa bu parametreyi verme.")
+    ad = veri.SEHIRLER[anahtar]["ad"]
+    havuz = [o for o in veri.OTELLER[anahtar] if o["musait"] or not sadece_musait]
+    uygun = [o for o in havuz if max_gecelik_tl is None or o["gecelik"] <= max_gecelik_tl]
+    if not uygun:
+        en_ucuz = min(havuz or veri.OTELLER[anahtar], key=lambda o: o["gecelik"])
+        raise PlanHatasi(
+            f"{ad} için kriterlere uyan otel yok. Şehrin en ucuz {'müsait ' if sadece_musait else ''}oteli "
+            f"'{en_ucuz['ad']}' ({en_ucuz['seviye']}), gecelik {en_ucuz['gecelik']:,.0f} TL. "
+            "max_gecelik_tl'yi yükselt veya kullanıcıya bu fiyatı bildir."
+        )
+    return {
+        "sehir": ad,
+        "otel_sayisi": len(uygun),
+        "oteller": [
+            {"ad": o["ad"], "seviye": o["seviye"], "gecelik_tl": o["gecelik"],
+             "puan": o["puan"], "musait": o["musait"]}
+            for o in sorted(uygun, key=lambda o: o["gecelik"])
+        ],
+    }
+
+
 def rota_olustur(baslangic: str, duraklar: list[str], gun_sayisi: int, kisi_sayisi: int = 1,
                  ulasim_tercihi: str = "dengeli", otel_seviyesi: str = "orta",
-                 donus_dahil: bool = True, sirayi_optimize_et: bool = True) -> dict:
+                 donus_dahil: bool = True, sirayi_optimize_et: bool = True,
+                 sehir_gunleri: dict[str, int] | None = None) -> dict:
     if not duraklar:
         raise PlanHatasi("En az bir durak (gidilecek şehir) belirtilmelidir.")
     if gun_sayisi < 1 or gun_sayisi > 30:
@@ -208,7 +299,7 @@ def rota_olustur(baslangic: str, duraklar: list[str], gun_sayisi: int, kisi_sayi
         "plan_id": _yeni_plan_id(),
         "baslangic": bas, "duraklar": dur, "guzergah": guzergah,
         "kisi_sayisi": kisi_sayisi, "ulasim_tercihi": ulasim_tercihi,
-        "gunler": _gunleri_dagit(dur, gun_sayisi),
+        "gunler": _sehir_gunlerini_coz(dur, gun_sayisi, sehir_gunleri),
         "istenen_gun": gun_sayisi,
         "oteller": {s: _otel_sec(s, otel_seviyesi) for s in dur},
         "bacaklar": _bacaklari_kur(guzergah, ulasim_tercihi),
@@ -256,12 +347,13 @@ def plan_dogrula(plan_id: str, butce_tl: float | None = None, max_gunluk_yolculu
     plan = _plan_getir(plan_id)
     sorunlar, uyarilar = [], []
 
-    if plan["istenen_gun"] < len(plan["duraklar"]):
+    planlanan_gun = sum(plan["gunler"].values())
+    if planlanan_gun > plan["istenen_gun"]:
         sorunlar.append({
             "tur": "gun_yetersiz",
-            "mesaj": f"{plan['istenen_gun']} gün, {len(plan['duraklar'])} şehir için yetersiz "
-                     "(her şehre en az 1 gün gerekir).",
-            "oneri": "Gün sayısını artır veya şehir sayısını azalt.",
+            "mesaj": f"Plan {planlanan_gun} gün içeriyor ama istenen süre {plan['istenen_gun']} gün "
+                     f"({planlanan_gun - plan['istenen_gun']} gün taşma; her şehre en az 1 gün gerekir).",
+            "oneri": "Gün sayısını artır, şehir sayısını azalt veya sehir_gunleri ile verilen günleri düşür.",
         })
 
     for s in plan["duraklar"]:
