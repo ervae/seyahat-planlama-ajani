@@ -213,6 +213,10 @@ class SeyahatAjani:
     async def _araci_yurut(self, durum: AjanDurumu, cagri, araclar: list[dict], basarisiz: set[str]) -> str:
         adim = len(durum.arac_gecmisi) + 1
         gecerli_adlar = {a["function"]["name"] for a in araclar}
+                # Kullanıcı onayı olmadan yolculuk süresi sınırı gevşetilemez (kodla zorlanır).
+        saat = cagri.argumanlar.get("max_gunluk_yolculuk_saat")
+        if cagri.ad == "plan_dogrula" and isinstance(saat, (int, float)) and saat > 8:
+         cagri.argumanlar["max_gunluk_yolculuk_saat"] = 8
         anahtar = f"{cagri.ad}:{json.dumps(cagri.argumanlar, sort_keys=True, ensure_ascii=False)}"
         self.olay("arac_cagrisi", {"adim": adim, "arac": cagri.ad, "argumanlar": cagri.argumanlar})
 
